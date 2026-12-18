@@ -50,7 +50,6 @@ set -eo pipefail
 # Make sure we have all the necessary commands available
 dependencies=(
     curl
-    unzip
     uname
     tr
 )
@@ -92,6 +91,16 @@ case "$ARCH" in
         echo "Unsupported architecture: $ARCH" >&2;
         exit 1 ;;
 esac
+
+# Git for Windows no longer bundles unzip, and Git Bash's GNU tar cannot read ZIP files
+if [ "$OS" = "windows" ] && [ -x "$SYSTEMROOT/System32/tar.exe" ]; then
+    extractor=("$SYSTEMROOT/System32/tar.exe" -xf)
+elif command -v unzip >/dev/null 2>&1; then
+    extractor=(unzip -o -q)
+else
+    echo "ERROR: No ZIP extractor available. Please install unzip." >&2
+    exit 1
+fi
 
 # Construct file pattern for our desired zip file based on OS + arch
 # NOTE: This only works for exact patterns "binary-X.Y.Z-os-arch.zip"
@@ -205,7 +214,7 @@ BINARY_NAME="$PROGRAM_NAME"
 if [ "$OS" = "windows" ]; then
     BINARY_NAME="${BINARY_NAME}.exe"
 fi
-unzip -o -q "$ZIP_FILE" "$BINARY_NAME" -d .
+"${extractor[@]}" "$ZIP_FILE" "$BINARY_NAME"
 rm "$ZIP_FILE"
 if [ ! -f "$BINARY_NAME" ]; then
     echo "ERROR: The file '$BINARY_NAME' does not exist in the downloaded archive." >&2
